@@ -1301,6 +1301,9 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
         }
         // `planItems` is accepted as a read alias for `plan`; the writer always
         // emits `plan`.
+        if (blockRaw.planUpdatedAt !== undefined && blockRaw.plan === undefined && blockRaw.planItems === undefined) {
+            errors.push(`${mode}.planUpdatedAt without plan`);
+        }
         if (blockRaw.plan === undefined && blockRaw.planItems !== undefined) {
             const index = missing.indexOf(`${mode}.plan`);
             if (index >= 0) missing.splice(index, 1);
@@ -1340,6 +1343,7 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
         missing.push('weight');
     }
     if (raw.weightUpdatedAt !== undefined) {
+        if (raw.weight === undefined) errors.push('weightUpdatedAt without weight');
         const stamp = readStamp(raw.weightUpdatedAt, now);
         if (stamp.error) categoryErrors.weight = [...(categoryErrors.weight ?? []), `weightUpdatedAt: ${stamp.error}`];
         else weightUpdatedAt = stamp.value;
@@ -1359,6 +1363,7 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
         missing.push('pkParams');
     }
     if (raw.pkParamsUpdatedAt !== undefined) {
+        if (raw.pkParams === undefined) errors.push('pkParamsUpdatedAt without pkParams');
         const stamp = readStamp(raw.pkParamsUpdatedAt, now);
         if (stamp.error)
             categoryErrors.pkParams = [...(categoryErrors.pkParams ?? []), `pkParamsUpdatedAt: ${stamp.error}`];
@@ -1372,6 +1377,7 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
     }
     let birthYearUpdatedAt: number | undefined;
     if (raw.birthYearUpdatedAt !== undefined) {
+        if (raw.birthYear === undefined) errors.push('birthYearUpdatedAt without birthYear');
         const stamp = readStamp(raw.birthYearUpdatedAt, now);
         if (stamp.error)
             categoryErrors.birthYear = [...(categoryErrors.birthYear ?? []), `birthYearUpdatedAt: ${stamp.error}`];
@@ -1386,6 +1392,7 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
     }
     let modelSettingsUpdatedAt: number | undefined;
     if (raw.modelSettingsUpdatedAt !== undefined) {
+        if (raw.modelSettings === undefined) errors.push('modelSettingsUpdatedAt without modelSettings');
         const stamp = readStamp(raw.modelSettingsUpdatedAt, now);
         if (stamp.error)
             categoryErrors.modelSettings = [
@@ -1941,16 +1948,23 @@ const planScalars = (
     if (parsed.calibration) {
         const active = calibrationFrom(context.active);
         const current = localModel ? calibrationFrom(localModel.value) : active;
-        // Another tab can persist a calibration change before this view sees it.
         const unchanged = sameCalibration(current, parsed.calibration) && sameCalibration(active, parsed.calibration);
         const modelAction = preview.modelSettings?.action;
-        const action = blocked.has('calibration')
-            ? 'blocked'
-            : modelAction === 'skipped' || modelAction === 'unchanged'
-              ? modelAction
-              : unchanged
-                ? 'unchanged'
-                : 'overwrite';
+        let action: 'unchanged' | 'overwrite' | 'blocked';
+        if (parsed.modelSettings) {
+            // `modelSettings` already carries the calibration pair. When it is
+            // skipped or unchanged, the duplicate `calibration` field must not
+            // overwrite what the timestamp decision just kept.
+            if (blocked.has('calibration') || modelAction === 'blocked') action = 'blocked';
+            else if (modelSettingsPlan && !sameCalibration(current, parsed.calibration)) action = 'overwrite';
+            else action = 'unchanged';
+        } else {
+            action = blocked.has('calibration')
+                ? 'blocked'
+                : unchanged
+                  ? 'unchanged'
+                  : 'overwrite';
+        }
         preview.calibration = { action, current, incoming: parsed.calibration };
     }
 
@@ -2360,17 +2374,19 @@ export function mergeCompleteBackupBundleToStorage(
             value: scalarPlan.modelSettings.stamp !== undefined ? String(scalarPlan.modelSettings.stamp) : null,
         });
         result.modelSettings = scalarPlan.modelSettings.value;
+        result.calibration = {
+            method: scalarPlan.modelSettings.value.calibrationMethod,
+            historyMode: scalarPlan.modelSettings.value.calibrationHistoryMode,
+        };
         result.applied.push('modelSettings');
     } else if (scalarPlan.preview.modelSettings?.action === 'skipped') {
         result.skipped.push('modelSettings');
     }
     const calibration = scalarPlan.preview.calibration;
-    if (calibration?.action === 'overwrite') {
-        if (!parsed.modelSettings) {
-            writes.push({ key: nsFor(context.owner, 'cal-method'), value: calibration.incoming.method });
-            writes.push({ key: nsFor(context.owner, 'cal-history-mode'), value: calibration.incoming.historyMode });
-        }
-        result.calibration = calibration.incoming;
+    if (!parsed.modelSettings && parsed.calibration && calibration?.action === 'overwrite') {
+        writes.push({ key: nsFor(context.owner, 'cal-method'), value: parsed.calibration.method });
+        writes.push({ key: nsFor(context.owner, 'cal-history-mode'), value: parsed.calibration.historyMode });
+        result.calibration = parsed.calibration;
         result.applied.push('calibration');
     } else if (calibration?.action === 'blocked' || calibration?.action === 'skipped') {
         result.skipped.push('calibration');

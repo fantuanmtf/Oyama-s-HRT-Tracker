@@ -197,6 +197,12 @@ const requirePkParams = (raw: unknown, label: string): PKCustomParams | null => 
     return value;
 };
 
+/** A stamp without its value is an incomplete statement, not a value to keep. */
+const rejectLooseStamp = (target: any, stamp: string, value: string, label: string): void => {
+    if (target[stamp] !== undefined && target[value] === undefined)
+        throw new Error(`${stamp} without ${value} in ${label}`);
+};
+
 /** Reject a payload before any write, so silent sanitising cannot rewrite meaning. */
 const validateImportedPayload = (parsed: any): void => {
     if (Array.isArray(parsed)) {
@@ -213,6 +219,7 @@ const validateImportedPayload = (parsed: any): void => {
         for (const mode of MODE_KEYS) {
             const block = parsed.modes[mode];
             if (!block || typeof block !== 'object') continue;
+            rejectLooseStamp(block, 'planUpdatedAt', 'plan', `${mode} plan`);
             if (Array.isArray(block.events)) validateEvents(block.events, `${mode} events`);
             if (Array.isArray(block.labResults)) validateLabs(block.labResults, `${mode} lab results`);
             if (Array.isArray(block.doseTemplates)) validateTemplates(block.doseTemplates, `${mode} dose templates`);
@@ -221,6 +228,11 @@ const validateImportedPayload = (parsed: any): void => {
                 normalizeImportedPlan(block.plan, `${mode} plan`);
             }
         }
+        rejectLooseStamp(parsed, 'planUpdatedAt', 'plan', 'payload');
+        rejectLooseStamp(parsed, 'weightUpdatedAt', 'weight', 'payload');
+        rejectLooseStamp(parsed, 'pkParamsUpdatedAt', 'pkParams', 'payload');
+        rejectLooseStamp(parsed, 'birthYearUpdatedAt', 'birthYear', 'payload');
+        rejectLooseStamp(parsed, 'modelSettingsUpdatedAt', 'modelSettings', 'payload');
         if (parsed.plan !== undefined) {
             if (!Array.isArray(parsed.plan)) throw new Error('Invalid plan');
             normalizeImportedPlan(parsed.plan, 'plan');
@@ -230,6 +242,11 @@ const validateImportedPayload = (parsed: any): void => {
         return;
     }
 
+    rejectLooseStamp(parsed, 'planUpdatedAt', 'plan', 'payload');
+    rejectLooseStamp(parsed, 'weightUpdatedAt', 'weight', 'payload');
+    rejectLooseStamp(parsed, 'pkParamsUpdatedAt', 'pkParams', 'payload');
+    rejectLooseStamp(parsed, 'birthYearUpdatedAt', 'birthYear', 'payload');
+    rejectLooseStamp(parsed, 'modelSettingsUpdatedAt', 'modelSettings', 'payload');
     if (Array.isArray(parsed.events)) validateEvents(parsed.events, 'events');
     if (Array.isArray(parsed.labResults)) validateLabs(parsed.labResults, 'lab results');
     if (Array.isArray(parsed.doseTemplates)) validateTemplates(parsed.doseTemplates, 'dose templates');
