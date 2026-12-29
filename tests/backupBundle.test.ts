@@ -976,9 +976,10 @@ describe('complete backup bundle data layer', () => {
 
         const preview = inspectCompleteBackupBundle(bundle, context(target));
         expect(preview.scalars.modelSettings?.action).toBe('skipped');
-        expect(preview.scalars.calibration).toMatchObject({ action: 'unchanged' });
+        expect(preview.scalars.calibration).toMatchObject({ action: 'skipped' });
 
         const result = mergeCompleteBackupBundleToStorage(bundle, context(target));
+        expect(result.skipped).toContain('calibration');
         expect(result.calibration).toBeUndefined();
         expect(target.getItem('hrt-cal-method')).toBe('mipd');
         expect(target.getItem('hrt-cal-history-mode')).toBe('retrospective');

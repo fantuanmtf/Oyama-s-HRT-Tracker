@@ -1392,7 +1392,6 @@ const parseBundle = (raw: unknown, now: number): ParsedBundle => {
     }
     let modelSettingsUpdatedAt: number | undefined;
     if (raw.modelSettingsUpdatedAt !== undefined) {
-        if (raw.modelSettings === undefined) errors.push('modelSettingsUpdatedAt without modelSettings');
         const stamp = readStamp(raw.modelSettingsUpdatedAt, now);
         if (stamp.error)
             categoryErrors.modelSettings = [
@@ -1948,23 +1947,16 @@ const planScalars = (
     if (parsed.calibration) {
         const active = calibrationFrom(context.active);
         const current = localModel ? calibrationFrom(localModel.value) : active;
+        // Another tab can persist a calibration change before this view sees it.
         const unchanged = sameCalibration(current, parsed.calibration) && sameCalibration(active, parsed.calibration);
         const modelAction = preview.modelSettings?.action;
-        let action: 'unchanged' | 'overwrite' | 'blocked';
-        if (parsed.modelSettings) {
-            // `modelSettings` already carries the calibration pair. When it is
-            // skipped or unchanged, the duplicate `calibration` field must not
-            // overwrite what the timestamp decision just kept.
-            if (blocked.has('calibration') || modelAction === 'blocked') action = 'blocked';
-            else if (modelSettingsPlan && !sameCalibration(current, parsed.calibration)) action = 'overwrite';
-            else action = 'unchanged';
-        } else {
-            action = blocked.has('calibration')
-                ? 'blocked'
-                : unchanged
-                  ? 'unchanged'
-                  : 'overwrite';
-        }
+        const action = blocked.has('calibration')
+            ? 'blocked'
+            : modelAction === 'skipped' || modelAction === 'unchanged'
+              ? modelAction
+              : unchanged
+                ? 'unchanged'
+                : 'overwrite';
         preview.calibration = { action, current, incoming: parsed.calibration };
     }
 
