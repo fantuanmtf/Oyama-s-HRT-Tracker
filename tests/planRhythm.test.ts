@@ -13,9 +13,12 @@ import {
     draftToItem,
     freshDraft,
     itemToDraft,
+    nextEveryDaysValue,
     normalizePlanItem,
     parseFrequency,
     planEvent,
+    planStatus,
+    regimensFromPlan,
     type PlanItem,
 } from '../src/utils/plan';
 import { planToCalendar } from '../src/utils/planCalendar';
@@ -54,6 +57,25 @@ describe('custom plan rhythms', () => {
         const saved = draftToItem(draft, 'id');
         expect(saved).toMatchObject({ everyDays: 4, timesPerDay: 1 });
         expect(itemToDraft(saved!).freq).toBe('e4');
+    });
+
+    it('keeps a saved custom sublingual theta when an unrelated field is edited', () => {
+        const theta = 0.123456789;
+        const sl = item({
+            route: Route.sublingual,
+            ester: Ester.E2,
+            extras: { [ExtraKey.sublingualTheta]: theta },
+        });
+        const draft = itemToDraft(sl);
+        const back = draftToItem({ ...draft, dose: '3' }, sl.id);
+        expect(back?.extras[ExtraKey.sublingualTheta]).toBe(theta);
+    });
+
+    it('snaps the custom-rhythm stepper to the next half day', () => {
+        expect(nextEveryDaysValue(2.3, 1)).toBe(2.5);
+        expect(nextEveryDaysValue(2.3, -1)).toBe(2);
+        expect(nextEveryDaysValue(2.5, 1)).toBe(3);
+        expect(nextEveryDaysValue(2.5, -1)).toBe(2);
     });
 
     it('starts "another rhythm" from the rhythm chosen so far', () => {
@@ -186,6 +208,60 @@ describe('plan as a calendar file', () => {
         expect(ics).not.toContain('\r\nSUMMARY:Injected');
         expect(ics.replace(/\r\n[ \t]/g, '')).toContain(
             'UID:plan-p1%0D%0ABEGIN%3AVEVENT%0D%0ASUMMARY%3AInjected-0@transgender-hrt-tracker',
+        );
+    });
+
+    it('anchors a late half-day dose to when it was actually taken', () => {
+        const patch = item({ everyDays: 3.5, route: Route.patchApply, ester: Ester.E2 });
+        const taken = (id: string, day: number, hour: number, minute = 0): DoseEvent => ({
+            id,
+            route: Route.patchApply,
+            ester: Ester.E2,
+            doseMG: 0,
+            extras: {},
+            timeH: new Date(2026, 9, day, hour, minute).getTime() / 3600000,
+        });
+        // Planned every 3.5 days, but the second change is taken 14 hours late:
+        // 22:00 on day 5 instead of 08:00. A fixed rotation would put the next
+        // change on day 8; the dose actually taken puts it on day 9 at 10:00.
+        const events = [taken('first', 1, 20), taken('second', 5, 22)];
+        const now = new Date(2026, 9, 6, 12).getTime();
+        const nowH = now / 3600000;
+
+        const status = planStatus(patch, events, nowH);
+        expect(status).toMatchObject({ kind: 'rest' });
+        if (status.kind === 'rest') {
+            expect(new Date(status.nextH * 3600000).getDate()).toBe(9);
+            expect(new Date(status.nextH * 3600000).getHours()).toBe(0);
+        }
+
+        const ics = planToCalendar([patch], events, words, now);
+        expect(ics).toContain('DTSTART:20261009T100000');
+
+        const ahead = regimensFromPlan([patch], events, nowH);
+        expect(ahead[0].nextH).toBe(new Date(2026, 9, 9, 10).getTime() / 3600000);
+    });
+
+    it('keeps calendar and forecast on the same rotation for a dose taken half a day early', () => {
+        const patch = item({ everyDays: 3.5, route: Route.patchApply, ester: Ester.E2 });
+        const taken = (id: string, day: number): DoseEvent => ({
+            id,
+            route: Route.patchApply,
+            ester: Ester.E2,
+            doseMG: 0,
+            extras: {},
+            timeH: new Date(2026, 9, day, 9).getTime() / 3600000,
+        });
+        const events = [taken('first', 1), taken('second', 4)];
+        const now = new Date(2026, 9, 5, 12).getTime();
+
+        const status = planStatus(patch, events, now / 3600000);
+        expect(status).toMatchObject({ kind: 'rest' });
+        if (status.kind === 'rest') expect(new Date(status.nextH * 3600000).getDate()).toBe(8);
+
+        expect(planToCalendar([patch], events, words, now)).toContain('DTSTART:20261008T090000');
+        expect(regimensFromPlan([patch], events, now / 3600000)[0].nextH).toBe(
+            new Date(2026, 9, 8, 9).getTime() / 3600000,
         );
     });
 

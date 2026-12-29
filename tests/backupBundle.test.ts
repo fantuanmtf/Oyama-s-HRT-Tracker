@@ -948,6 +948,45 @@ describe('complete backup bundle data layer', () => {
         expect(local.getItem('hrt-pk-params-at')).toBe('2222');
     });
 
+    it('rejects a complete-backup timestamp without its value', () => {
+        const weightOnly = build(seed());
+        delete weightOnly.weight;
+        weightOnly.weightUpdatedAt = 1111;
+        expect(inspectCompleteBackupBundle(weightOnly, context(new MemoryStorage())).ok).toBe(false);
+        expect(() => mergeCompleteBackupBundleToStorage(weightOnly, context(new MemoryStorage()))).toThrow(
+            /weightUpdatedAt without weight/,
+        );
+    });
+
+    it('does not apply calibration separately when model settings are skipped', () => {
+        const bundle = build(seed());
+        bundle.modelSettings = {
+            calibrationMethod: 'ekf',
+            calibrationHistoryMode: 'forward',
+            ageBeta: true,
+        };
+        bundle.modelSettingsUpdatedAt = 1000;
+        bundle.calibration = { method: 'ekf', historyMode: 'forward' };
+
+        const target = new MemoryStorage();
+        target.setItem('hrt-cal-method', 'mipd');
+        target.setItem('hrt-cal-history-mode', 'retrospective');
+        target.setItem('hrt-age-beta', 'false');
+        target.setItem('hrt-model-settings-at', '2000');
+
+        const preview = inspectCompleteBackupBundle(bundle, context(target));
+        expect(preview.scalars.modelSettings?.action).toBe('skipped');
+        expect(preview.scalars.calibration).toMatchObject({ action: 'skipped' });
+
+        const result = mergeCompleteBackupBundleToStorage(bundle, context(target));
+        expect(result.skipped).toContain('calibration');
+        expect(result.calibration).toBeUndefined();
+        expect(target.getItem('hrt-cal-method')).toBe('mipd');
+        expect(target.getItem('hrt-cal-history-mode')).toBe('retrospective');
+        expect(target.getItem('hrt-age-beta')).toBe('false');
+        expect(target.getItem('hrt-model-settings-at')).toBe('2000');
+    });
+
     it('previews calibration overwrite and applies it only through the explicit merge action', () => {
         const bundle = build(seed());
         const preview = inspectCompleteBackupBundle(bundle, context(new MemoryStorage()));
