@@ -4,16 +4,16 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(path, 'utf8');
 
 describe('application metadata', () => {
-    it('renames package metadata without bumping the version', () => {
+    it('renames package metadata and tracks the release version', () => {
         const pkg = JSON.parse(read('package.json')) as { name: string; version: string };
         const lock = JSON.parse(read('package-lock.json')) as {
             name: string;
             version: string;
             packages: Record<string, { name?: string; version?: string }>;
         };
-        expect(pkg).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.0' });
-        expect(lock).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.0' });
-        expect(lock.packages['']).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.0' });
+        expect(pkg).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.1' });
+        expect(lock).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.1' });
+        expect(lock.packages['']).toMatchObject({ name: 'transgender-hrt-tracker', version: '1.6.1' });
     });
 
     it('uses the new desktop name and identifier with no expired origin', () => {
@@ -25,7 +25,7 @@ describe('application metadata', () => {
             app: { windows: Array<{ title: string }> };
         };
         expect(config.productName).toBe('Transgender HRT Tracker');
-        expect(config.version).toBe('1.6.0');
+        expect(config.version).toBe('1.6.1');
         expect(config.identifier).toBe('com.fantuanmtf.transgenderhrttracker');
         expect(config.app.windows[0]?.title).toBe('Transgender HRT Tracker');
         expect(raw).not.toContain('hrt.mahiro.uk');

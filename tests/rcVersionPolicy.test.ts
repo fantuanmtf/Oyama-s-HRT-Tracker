@@ -18,17 +18,17 @@ describe('RC version policy', () => {
         expect(guide).toMatch(/Do not "fix" this/i);
     });
 
-    it('marks the release as 1.6.0, the final release', () => {
-        expect(read('package.json')).toContain('"version": "1.6.0"');
-        expect(read('package-lock.json')).toContain('"version": "1.6.0"');
-        expect(read('src-tauri/tauri.conf.json')).toContain('"version": "1.6.0"');
-        expect(read('src-tauri/Cargo.toml')).toContain('version = "1.6.0"');
-        expect(read('src-tauri/Cargo.lock')).toContain('version = "1.6.0"');
-        expect(read('docs/CHANGELOG.md')).toMatch(/^## 1\.6\.0\b/m);
+    it('marks the release as 1.6.1', () => {
+        expect(read('package.json')).toContain('"version": "1.6.1"');
+        expect(read('package-lock.json')).toContain('"version": "1.6.1"');
+        expect(read('src-tauri/tauri.conf.json')).toContain('"version": "1.6.1"');
+        expect(read('src-tauri/Cargo.toml')).toContain('version = "1.6.1"');
+        expect(read('src-tauri/Cargo.lock')).toContain('version = "1.6.1"');
+        expect(read('docs/CHANGELOG.md')).toMatch(/^## 1\.6\.1\b/m);
         for (const path of ['docs/AI-GUIDE.md', 'wiki/AI-Contributors.md']) {
             const doc = read(path);
             expect(doc).toMatch(/latest published stable (?:release|tag)/i);
-            expect(doc).toContain('v1.6.0');
+            expect(doc).toContain('v1.6.1');
         }
         expect(read('docs/superpowers/2026-11-27-1.6-rc1-audit.md')).toMatch(/released as `1\.6\.0`/);
     });

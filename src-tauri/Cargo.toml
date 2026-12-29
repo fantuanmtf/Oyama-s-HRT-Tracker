@@ -1,6 +1,6 @@
 [package]
 name = "hrt-tracker"
-version = "1.6.0"
+version = "1.6.1"
 description = "Transgender HRT Tracker desktop app"
 authors = ["Transgender HRT Tracker contributors"]
 license = "MIT"

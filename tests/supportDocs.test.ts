@@ -39,6 +39,6 @@ describe('support documentation cleanup', () => {
             '868Nd59CYJhdBh1E2An4b99BffG99PBxL8tU9PDU3PxWeLAebFgSahD1kqw3t8PafDF48FTN9UF5Sfj3WpYdHkPxEMdShJJ',
         );
         expect(readFileSync('docs/AI-GUIDE.md', 'utf8')).toMatch(/0022|23/);
-        expect(readFileSync('docs/CHANGELOG.md', 'utf8')).toMatch(/Unreleased/);
+        expect(readFileSync('docs/CHANGELOG.md', 'utf8')).toMatch(/^## 1\.6\.1\b/m);
     });
 });

@@ -8,7 +8,7 @@ Notable changes to this project. Full release notes for each version are on the
 
 ---
 
-## Unreleased after 1.6.0 (main, as of 2026-12-28)
+## 1.6.1 — support page (2026-12-29)
 
 - The hosted site is no longer available (`src/shared/siteClosed.ts`): one page
   for downloading all data remains, and an API that answers only sign-in and backup
@@ -45,6 +45,8 @@ Notable changes to this project. Full release notes for each version are on the
   在概览预测中正确生效；`runSimulation` 不再因 `false`/`null` 选项启用模型；
   两处给药途径修复与曲线读取器合并；动态 SHBG 使用吞服 E2，SC 视为库房途径；
   手机滚动回弹与 iPhone 返回滑动修复。
+- 1.6.1 fixes: complete-backup merge rejects orphan timestamps and no longer writes calibration twice; editing a dose during a repeated hour keeps the saved instant; half-day schedules, saved holds and rhythm steps stay aligned.
+  1.6.1 修复：完整备份合并拒绝孤立时间戳，不再重复写入校准；在时钟回拨的重复小时编辑剂量时保留已保存的实际时刻；半天用药方案、已保存的停药时间与自定义节律步骤保持对齐。
 - Security: passkey confirmation for sensitive account changes (password,
   passkeys, backup codes, authenticator, account deletion, new-device
   approval); passkey flow hardening and vulnerable dependency updates; remaining

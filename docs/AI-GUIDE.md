@@ -3,10 +3,10 @@
 > **Audience:** AI coding agents and the people directing them. Read this file
 > before changing code.
 >
-> **Scope:** Transgender HRT Tracker v1.6.0 (latest published stable release,
-> 2026-12-07; rc10 was the final candidate). Deployments pin the latest published
-> stable tag (`v1.6.0` today), never `main` or an rc tag; `main` may carry
-> unreleased post-1.6.0 changes. If this file disagrees with the code, the code
+> **Scope:** Transgender HRT Tracker v1.6.1 (latest published stable release,
+> 2026-12-29). Deployments pin the latest published
+> stable tag (`v1.6.1` today), never `main` or an rc tag; `main` may carry
+> unreleased post-1.6.1 changes. If this file disagrees with the code, the code
 > wins. Update this file in the same pull request when a change makes part of it
 > wrong.
 >
@@ -676,8 +676,8 @@ the `release/1.6-rc5.5` checkpoint precedent: a version bump with no tag or
 release.
 
 The rc line and its tags are now historical artifacts of the 1.6 cycle. `main`
-may carry unreleased post-1.6.0 changes after the release tag; deployments still
-pin the latest published stable tag (`v1.6.0` today) and never deploy `main` or
+may carry unreleased post-1.6.1 changes after the release tag; deployments still
+pin the latest published stable tag (`v1.6.1` today) and never deploy `main` or
 an rc branch to production.
 
 Rules kept from the train (historical notes plus current deployment rule):
@@ -689,8 +689,8 @@ Rules kept from the train (historical notes plus current deployment rule):
    finding. Every fix carried its test and the verification command in the audit
    file.
 3. Later-stage work was not pulled forward without a maintainer's explicit call.
-4. Deployments use the latest published stable tag (`v1.6.0` today). `main` may
-   carry unreleased post-1.6.0 changes that have not gone through the release
+4. Deployments use the latest published stable tag (`v1.6.1` today). `main` may
+   carry unreleased post-1.6.1 changes that have not gone through the release
    checks. Never deploy `main` or an rc branch to a production instance.
 5. `scripts/set_version.py` only accepts `X.Y.Z` in `--update` mode and
    `.github/workflows/release.yml` only matches `vX.Y.Z` tags. The historical rc

@@ -75,9 +75,9 @@ claim it passed.
 
 ## Version policy
 
-- Production deployments use the latest published stable tag (`v1.6.0`,
-  2026-12-07), never `main` and never an rc tag. `main` may carry unreleased
-  post-1.6.0 changes; do not deploy it.
+- Production deployments use the latest published stable tag (`v1.6.1`,
+  2026-12-29), never `main` and never an rc tag. `main` may carry unreleased
+  post-1.6.1 changes; do not deploy it.
 - Security researchers use the latest commit; say which commit you tested.
 - A release is built from a tag, with CI, and published. Do not retag or move a
   release.
@@ -112,7 +112,7 @@ from `main`.
   workflow, so they did not publish. RC version bumps were manual across the six
   version fields, followed by `python3 scripts/set_version.py --check`.
 - Never deploy an rc branch or rc tag to a production instance; deployments pin
-  the latest published stable tag (`v1.6.0` today).
+  the latest published stable tag (`v1.6.1` today).
 - The maintainer's untracked `.planning/`, `.playwright-mcp/`, and
   `docs/superpowers/plans|specs/` files are off limits; a root checkout with
   those directories may fail `format:check`, so prefer an isolated worktree.
