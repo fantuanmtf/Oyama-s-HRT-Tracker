@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import Segmented from './Segmented';
 import Stepper from './Stepper';
-import { MAX_EVERY_DAYS, MAX_TIMES_PER_DAY, parseFrequency } from '../utils/plan';
+import { MAX_EVERY_DAYS, MAX_TIMES_PER_DAY, nextEveryDaysValue, parseFrequency } from '../utils/plan';
 
 type Kind = 'every' | 'daily';
 
@@ -80,7 +80,11 @@ const CustomRhythm: React.FC<{
                     max={max}
                     // Half a day at a time where that matters (1.5, 2.5),
                     // whole days past a week.
-                    step={(cur, dir) => (kind === 'every' && (dir < 0 ? cur <= 7.5 : cur < 7) ? 0.5 : 1)}
+                    step={(cur, dir) => {
+                        if (kind === 'daily') return 1;
+                        const target = nextEveryDaysValue(cur, dir);
+                        return Math.abs(target - cur) || 0.5;
+                    }}
                     inputStep={kind === 'every' ? '0.5' : '1'}
                     onChange={v => {
                         setText(v);

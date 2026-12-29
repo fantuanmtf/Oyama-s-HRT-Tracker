@@ -37,6 +37,7 @@ import { headerAction, headerActionAccent } from './PageHeader';
 import GuideFold from './dose_form/GuideFold';
 import Tick from './Tick';
 import { cleanDoseMG } from '../utils/cleanDose';
+import { resolveDoseTimeH } from '../utils/doseTime';
 import { inertWhen } from '../utils/inert';
 
 export interface DoseTemplate {
@@ -180,6 +181,11 @@ const DoseForm: React.FC<DoseFormProps> = ({
     // it is saved, however long the form stood open. Choosing a time in the
     // picker, or editing a dose, gives it that time instead.
     const [atNow, setAtNow] = useState(!eventToEdit);
+    // The string and instant the edit opened with. If the field is untouched,
+    // saving keeps the stored instant instead of reparsing an ambiguous
+    // repeated-hour local time.
+    const initialDateStrRef = useRef<string | null>(null);
+    const initialTimeHRef = useRef<number | null>(null);
     const { isTransmasc } = useHRTMode();
     const [route, setRoute] = useState<Route>(Route.injection);
     const [ester, setEster] = useState<Ester>(isTransmasc ? Ester.TC : Ester.EV);
@@ -283,6 +289,8 @@ const DoseForm: React.FC<DoseFormProps> = ({
         if (eventToEdit) {
             const d = new Date(eventToEdit.timeH * 3600000);
             const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            initialTimeHRef.current = eventToEdit.timeH;
+            initialDateStrRef.current = iso;
             setDateStr(iso);
             setRoute(eventToEdit.route);
             setEster(eventToEdit.ester);
@@ -355,6 +363,8 @@ const DoseForm: React.FC<DoseFormProps> = ({
                 setPatchWearDays('');
             }
         } else {
+            initialTimeHRef.current = null;
+            initialDateStrRef.current = null;
             const now = new Date();
             const iso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
             setDateStr(iso);
@@ -541,10 +551,12 @@ const DoseForm: React.FC<DoseFormProps> = ({
             isSavingRef.current = false;
             setIsSaving(false);
         };
-        let timeH = atNow ? Date.now() / 3600000 : new Date(dateStr).getTime() / 3600000;
-        if (isNaN(timeH)) {
-            timeH = new Date().getTime() / 3600000;
-        }
+        const timeH = resolveDoseTimeH({
+            atNow,
+            dateStr,
+            initialDateStr: initialDateStrRef.current,
+            initialTimeH: initialTimeHRef.current,
+        });
 
         let e2Equivalent = parseFloat(e2Dose);
         if (isNaN(e2Equivalent)) e2Equivalent = 0;

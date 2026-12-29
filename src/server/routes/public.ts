@@ -4,13 +4,13 @@ import { handleHrtService } from '../hrtPairing';
 import { handleF2fService } from '../f2f';
 import { toolVersionBody } from '../toolApi';
 import { exchangeF2fCliCode } from '../f2f';
-import { handleCommunityVotePublic } from '../communityVoteServer';
 import { getClientIP, readSmallJsonBody } from '../requestInput';
 import { checkRateLimit } from '../rateLimit';
 import { handleReminders } from '../reminders';
 import { NOTICE_COLUMNS, type SiteNoticeRow, serializeNotice } from '../notice';
-import { handleDonationPublic, readDonationPayout, upsertDonationTrade, validateMoneroAddress } from '../donation';
+import { upsertDonationTrade, validateMoneroAddress } from '../donation';
 import { createAnonPayInvoice, parseInvoiceRequest, parseTrocadorTrade, webhookKeyMatches } from '../trocador';
+import { DONATION_MONERO_ADDRESS } from '../../shared/donation';
 
 export async function handlePublicRoutes(ctx: RequestContext): Promise<Response | null> {
     const { request, env, url, corsHeaders, jsonError, withSecurityHeaders } = ctx;
@@ -106,52 +106,6 @@ export async function handlePublicRoutes(ctx: RequestContext): Promise<Response 
         );
     }
 
-    // /api/vote GET
-    if (url.pathname === '/api/vote' && request.method === 'GET') {
-        const clientIP = getClientIP(request, env);
-        const limitKey = clientIP ? `vote:public:${clientIP}` : 'vote:public:global-noip';
-        if (!(await checkRateLimit(env, limitKey, clientIP ? 60 : 300))) {
-            return jsonError('RATE_LIMITED', 'Too many requests. Please try again later.', 429, {
-                'Retry-After': '60',
-            });
-        }
-
-        const result = await handleCommunityVotePublic(env);
-        return withSecurityHeaders(
-            new Response(JSON.stringify(result.body), {
-                status: result.status,
-                headers: {
-                    ...corsHeaders,
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-store',
-                },
-            }),
-        );
-    }
-
-    // /api/donation GET
-    if (url.pathname === '/api/donation' && request.method === 'GET') {
-        const clientIP = getClientIP(request, env);
-        const limitKey = clientIP ? `donation:${clientIP}` : 'donation:global-noip';
-        if (!(await checkRateLimit(env, limitKey, clientIP ? 60 : 300))) {
-            return jsonError('RATE_LIMITED', 'Too many requests. Please try again later.', 429, {
-                'Retry-After': '60',
-            });
-        }
-
-        const result = await handleDonationPublic(env);
-        return withSecurityHeaders(
-            new Response(JSON.stringify(result.body), {
-                status: result.status,
-                headers: {
-                    ...corsHeaders,
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'public, max-age=60',
-                },
-            }),
-        );
-    }
-
     // /api/donation/invoice POST
     // Creates an indirect Trocador invoice. The payout address never leaves the
     // server, and the donor cannot edit the destination or amount.
@@ -173,8 +127,7 @@ export async function handlePublicRoutes(ctx: RequestContext): Promise<Response 
         const parsed = parseInvoiceRequest(parsedBody.value);
         if ('error' in parsed) return jsonError('INVALID_REQUEST', parsed.error, 400);
 
-        const payout = await readDonationPayout(env);
-        if (!payout || !validateMoneroAddress(payout)) {
+        if (!validateMoneroAddress(DONATION_MONERO_ADDRESS)) {
             return jsonError('UNAVAILABLE', 'Trocador donations are not configured', 503);
         }
 
@@ -187,7 +140,7 @@ export async function handlePublicRoutes(ctx: RequestContext): Promise<Response 
             const invoice = await createAnonPayInvoice({
                 tickerFrom: parsed.value.ticker,
                 networkFrom: parsed.value.network,
-                payoutAddress: payout,
+                payoutAddress: DONATION_MONERO_ADDRESS,
                 webhookUrl,
                 webhookKey: webhookUrl ? webhookKey : '',
             });

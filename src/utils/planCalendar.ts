@@ -1,5 +1,5 @@
 import { DoseEvent } from '../domain';
-import { PlanItem, matchesItem, planStatus } from './plan';
+import { PlanItem, matchesItem, nextDoseAtH, planStatus } from './plan';
 
 /**
  * The plan as a calendar file (RFC 5545), for the calendar app on the phone
@@ -77,11 +77,16 @@ const later = (d: Date, days: number) => {
 /** When the first reminder for an item should ring, and at what time of day the rest follow. */
 function firstDose(item: PlanItem, events: DoseEvent[], nowMs: number): Date {
     const nowH = nowMs / 3600000;
-    const taken = events.filter(e => matchesItem(item, e) && e.timeH <= nowH).map(e => e.timeH * 3600000);
-    const last = taken.length ? Math.max(...taken) : null;
-    // The next dose comes round at the time of day the rhythm brings it to:
-    // the last one's, or twelve hours on for a patch changed every 3.5 days.
-    const due = last !== null ? later(new Date(last), item.everyDays > 1 ? item.everyDays : 0) : null;
+    const takenH = events
+        .filter(e => matchesItem(item, e) && e.timeH <= nowH)
+        .map(e => e.timeH)
+        .sort((a, b) => a - b);
+    const lastH = takenH.length ? takenH[takenH.length - 1] : null;
+    // A part-day rhythm keeps its alternating pattern while the last dose is
+    // near the rotation, and restarts from a substantially late one. The same
+    // helper drives Overview, so the calendar never picks a rest day.
+    const dueH = lastH !== null && item.everyDays > 1 ? nextDoseAtH(item.everyDays, takenH) : lastH;
+    const due = dueH !== null ? new Date(dueH * 3600000) : null;
     const status = planStatus(item, events, nowH);
     const today = dayStart(nowMs);
     let day: number;

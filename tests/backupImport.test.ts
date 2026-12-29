@@ -428,6 +428,29 @@ describe('production import reconciliation', () => {
         expect(storage.snapshot()).toBe(before);
     });
 
+    it('rejects a timestamp that has no value beside it', () => {
+        const cases: { payload: Record<string, unknown>; error: RegExp }[] = [
+            { payload: { weightUpdatedAt: 2000 }, error: /weightUpdatedAt without weight/ },
+            { payload: { pkParamsUpdatedAt: 2000 }, error: /pkParamsUpdatedAt without pkParams/ },
+            { payload: { birthYearUpdatedAt: 2000 }, error: /birthYearUpdatedAt without birthYear/ },
+            { payload: { modelSettingsUpdatedAt: 2000 }, error: /modelSettingsUpdatedAt without modelSettings/ },
+            {
+                payload: { modes: { transfem: { planUpdatedAt: 2000 } } },
+                error: /planUpdatedAt without plan/,
+            },
+        ];
+
+        for (const { payload, error } of cases) {
+            const storage = new MemoryStorage();
+            expect(() => processImportedDataToStorage(payload, context(storage, 'transfem'), { now: NOW })).toThrow(
+                error,
+            );
+            expect(() => mergeImportedDataToStorage(payload, context(storage, 'transfem'), { now: NOW })).toThrow(
+                error,
+            );
+        }
+    });
+
     it('rejects unknown lab units, unknown esters, and empty ids instead of coercing them', () => {
         const cases: { payload: Record<string, unknown>; error: RegExp }[] = [
             {

@@ -88,6 +88,15 @@ export const parseFrequency = (key: string): Frequency | null => {
 export const isPresetFrequency = (key: string) => FREQUENCIES.some(f => f.key === key);
 
 /**
+ * The next half-day grid value from what is currently typed. A custom field
+ * can hold an off-grid value (2.3 after typing), and adding a flat 0.5 to it
+ * gave 2.8, which the editor rejects. Snapping first makes + go to 2.5 and −
+ * to 2.0.
+ */
+export const nextEveryDaysValue = (current: number, direction: 1 | -1): number =>
+    direction > 0 ? Math.floor(current * 2 + 1) / 2 : Math.ceil(current * 2 - 1) / 2;
+
+/**
  * Where "another rhythm" starts when it's opened: from the rhythm chosen so
  * far, as a whole number, so switching to it changes as little as possible.
  * From once a day it starts on every 4 days, the gap people most often ask
@@ -331,25 +340,30 @@ const dayStartH = (h: number) => {
 };
 
 /**
- * The start of the day the next dose falls on, for a rhythm of more than a
- * day. A whole number of days is that many days after the last dose. A half
- * day (every 1.5 days, a patch twice a week at 3.5) can't be counted from the
- * last dose alone: taken each morning, 1.5 days on always lands the next
- * evening, and the rhythm would collapse into daily. Two doses make a whole
- * number of days, so the next one is that many days after the one before the
- * last: gaps of 1, 2, 1, 2 days for every 1.5 days. Only while the last two
- * doses kept the rhythm; after a break it starts again from the last dose.
+ * How late a part-day dose may be and still belong to the rotation it was
+ * planned on. The rhythm is counted in whole days on the wall, so a dose
+ * around the expected time (within half a day) keeps the alternating 3/4 or
+ * 1/2 day pattern; a substantially late dose starts the next gap from when it
+ * was actually taken. Calendar export and Forecast use the same rule.
  */
-export function nextDoseDayH(everyDays: number, times: number[]): number {
+const HALF_DAY_TOLERANCE_H = 12;
+
+/** When the next dose of a plan item falls due, from the doses already taken. */
+export function nextDoseAtH(everyDays: number, times: number[]): number {
     const last = times[times.length - 1];
+    if (everyDays <= 1 || times.length < 2) return last + everyDays * 24;
+    const prev = times[times.length - 2];
     const pair = everyDays * 2;
-    const prev = times.length > 1 ? times[times.length - 2] : null;
-    if (!Number.isInteger(everyDays) && Number.isInteger(pair) && prev !== null) {
-        const gapDays = Math.round((dayStartH(last) - dayStartH(prev)) / 24);
-        if (gapDays === Math.floor(everyDays) || gapDays === Math.ceil(everyDays))
-            return dayStartH(dayStartH(prev) + pair * 24 + 12);
+    if (!Number.isInteger(everyDays) && Number.isInteger(pair)) {
+        const expected = prev + everyDays * 24;
+        if (Math.abs(last - expected) <= HALF_DAY_TOLERANCE_H) return prev + pair * 24;
     }
-    return dayStartH(last + everyDays * 24);
+    return last + everyDays * 24;
+}
+
+/** The start of the day the next dose falls on, for a rhythm of more than a day. */
+export function nextDoseDayH(everyDays: number, times: number[]): number {
+    return dayStartH(nextDoseAtH(everyDays, times));
 }
 
 /**
@@ -408,6 +422,8 @@ export function regimensFromPlan(plan: PlanItem[], events: DoseEvent[], nowH: nu
                 if (past[i + 1] - past[i] > lapseH(intervalH)) break;
                 sinceH = past[i];
             }
+            const nextFromRhythm =
+                item.everyDays > 1 && past.length ? nextDoseAtH(item.everyDays, past) : lastH + intervalH;
             return {
                 key: `plan|${item.id}`,
                 loose: true,
@@ -421,7 +437,7 @@ export function regimensFromPlan(plan: PlanItem[], events: DoseEvent[], nowH: nu
                 lastH,
                 sinceH,
                 scheduledH,
-                nextH: scheduledH[0] ?? Math.max(nowH, lastH + intervalH),
+                nextH: scheduledH[0] ?? Math.max(nowH, nextFromRhythm),
             };
         })
         .sort((a, b) => a.nextH - b.nextH);
